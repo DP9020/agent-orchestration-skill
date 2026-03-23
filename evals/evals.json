@@ -1,0 +1,23 @@
+{
+  "skill_name": "agent-orchestration",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Ich brauche eine Next.js App mit Auth, einer Dashboard-Seite und einer API für Kontaktverwaltung. Hier ist mein Plan: Task 1: Auth mit NextAuth, Task 2: Dashboard-Layout, Task 3: Kontakte-API, Task 4: Kontakte-UI. Setz das um.",
+      "expected_output": "Claude sollte den Skill triggern, Pattern 3 (Plan Execution) wählen, Tasks sequentiell mit Subagents abarbeiten, Reviews nach jedem Task durchführen",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "In meinem Edikte-Monitor Projekt gibt es 3 Probleme: die Scraper-Tests schlagen fehl, die Email-Benachrichtigungen kommen nicht an, und das Frontend zeigt falsche Daten. Fix das bitte.",
+      "expected_output": "Claude sollte den Skill triggern, Pattern 1 (Parallel Dispatch) wählen, 3 unabhängige Debug-Agents gleichzeitig starten",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Ich will in meinem ghl-agent Projekt eine neue Funktion einbauen die automatisch Follow-Up Emails an Leads schickt. Bevor ich anfange, muss ich verstehen wie die bestehende Email-Integration funktioniert und welche GoHighLevel API Endpunkte es dafür gibt.",
+      "expected_output": "Claude sollte den Skill triggern, Pattern 2 (Research Agent) wählen, parallel einen Explore-Agent für die Codebase und einen Research-Agent für die GHL API starten",
+      "files": []
+    }
+  ]
+}
