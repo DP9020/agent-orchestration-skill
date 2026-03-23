@@ -1,6 +1,6 @@
 ---
 name: agent-orchestration
-description: "Entscheidet wann und wie Subagents eingesetzt werden. Triggern wenn: (1) mehrere unabhängige Probleme gleichzeitig gelöst werden sollen (z.B. '3 Module parallel refactoren', 'parallel verschiedene Ansätze evaluieren'), (2) umfangreiche Research oder Codebase-Exploration nötig ist bevor implementiert wird, (3) ein Implementierungsplan mit mehreren Tasks abgearbeitet werden soll (AUSSER ein GSD-Workflow ist aktiv — dann hat gsd:execute-phase Vorrang), (4) der User explizit Agents/Subagents erwähnt oder parallele Arbeit wünscht, (5) eine komplexe Einzelaufgabe von isoliertem Kontext profitieren würde (Migration, großes Feature). NICHT triggern bei: trivialen Einzel-Edits, einfachen Fragen, Aufgaben die in 1-2 Schritten erledigt sind, aktivem GSD-Workflow (gsd:-Commands haben Vorrang), reinem Debugging ohne Parallelisierungsbedarf (systematic-debugging hat Vorrang). Dieser Skill hat NIEDRIGERE Priorität als brainstorming und systematic-debugging — diese laufen zuerst, agent-orchestration kommt danach für die Umsetzung. Hat HÖHERE Priorität als dispatching-parallel-agents, subagent-driven-development und executing-plans, die er ersetzt."
+description: "Entscheidet wann und wie Subagents eingesetzt werden. Zwei Modi: (A) STANDALONE — ohne GSD: Triggern wenn mehrere unabhängige Probleme parallel gelöst werden sollen, umfangreiche Research nötig ist, ein Plan abgearbeitet werden soll, der User parallel/Agents erwähnt, oder eine komplexe Einzelaufgabe isolierten Kontext braucht. (B) GSD-ADVISORY — mit GSD: Triggern ZUSÄTZLICH zu gsd:-Commands wenn Agent-Qualität verbessert werden soll — z.B. vor gsd:execute-phase für Prompt-Enrichment, Wave-Optimierung, Model-Override-Empfehlungen, oder nach Execution für Failure-Diagnose. NICHT triggern bei: trivialen Einzel-Edits, einfachen Fragen, Aufgaben die in 1-2 Schritten erledigt sind, reinem Debugging ohne Parallelisierungsbedarf (systematic-debugging hat Vorrang). Dieser Skill hat NIEDRIGERE Priorität als brainstorming und systematic-debugging — diese laufen zuerst, agent-orchestration kommt danach für die Umsetzung. Hat HÖHERE Priorität als dispatching-parallel-agents, subagent-driven-development und executing-plans, die er ersetzt."
 ---
 
 # Agent-Orchestrierung
@@ -21,7 +21,7 @@ Dieser Skill ist ein **Umsetzungs-Skill**, kein Analyse-Skill. Andere Skills lau
 **Konkret:**
 - **Neues Feature?** → `brainstorming` zuerst, dann dieser Skill für die Umsetzung
 - **Bugs/Failures?** → `systematic-debugging` zuerst. NUR wenn sich herausstellt dass die Bugs unabhängig sind UND parallel gefixt werden können, kommt dieser Skill ins Spiel
-- **GSD aktiv?** → `gsd:execute-phase` hat Vorrang. Dieser Skill greift NICHT in GSD-Workflows ein
+- **GSD aktiv?** → Wechsle in den **GSD-Advisory-Modus** (siehe unten). GSD orchestriert, dieser Skill berät
 - **Plan vorhanden, kein GSD?** → Dieser Skill übernimmt die Delegation
 
 **Warum diese Reihenfolge?** Agent-Delegation ohne vorherige Analyse ist wie Arbeiter losschicken ohne zu wissen was gebaut werden soll. Erst verstehen, dann delegieren.
@@ -34,7 +34,7 @@ Dieser Skill arbeitet MIT anderen Skills zusammen, nicht gegen sie:
 |-----------|--------|--------------------------|
 | Neues Feature bauen | `brainstorming` → Konzept | Ja → Delegation der Umsetzung |
 | Bugs/Failures fixen | `systematic-debugging` → Analyse | Nur wenn Bugs unabhängig sind → parallel dispatchen |
-| GSD-Phase ausführen | `gsd:execute-phase` | **Nein** — GSD hat eigene Orchestrierung |
+| GSD-Phase ausführen | `gsd:execute-phase` | **Ja, Advisory-Modus** → Prompt-Enrichment, Wave-Optimierung |
 | Plan umsetzen (ohne GSD) | `writing-plans` → Plan | Ja → Pattern 3 (SDD) |
 | Reines Research | — | Ja → Pattern 2 direkt |
 | User sagt "parallel" | — | Ja → Pattern 1 direkt |
@@ -285,3 +285,116 @@ Bevor du einen Agent startest, prüfe:
 **"Kontext-Dumping"** — Gib dem Agent nicht alles was du weißt. Kuratiere den Kontext — nur das Relevante.
 
 **"Kein Review"** — Agent-Output immer prüfen. Agents können systematische Fehler machen, besonders bei repetitiven Aufgaben.
+
+---
+
+## GSD-Advisory-Modus
+
+Wenn ein GSD-Workflow aktiv ist (`.planning/` Verzeichnis existiert, `gsd:`-Commands werden genutzt), wechselt dieser Skill in den **Advisory-Modus**. GSD orchestriert — dieser Skill berät und verbessert.
+
+### Wann Advisory-Modus aktivieren?
+
+```
+GSD aktiv? ──yes──▶ Advisory-Modus
+    │                    │
+    no                   ├── Vor gsd:plan-phase → Research-Scope prüfen
+    │                    ├── Vor gsd:execute-phase → Wave-Analyse + Prompt-Enrichment
+    ▼                    ├── Nach Executor-Failure → Diagnose-Agent empfehlen
+    Standalone-Modus     └── Nach Verification → Gap-Klassifikation
+```
+
+### Advisory-Aktionen
+
+#### 1. Pre-Execution Wave-Analyse
+
+Bevor `gsd:execute-phase` gestartet wird, analysiere die Plan-Dateien:
+
+```
+Lies alle PLAN.md Dateien der Phase und prüfe:
+
+1. **Dependency-Wiring:** Referenziert ein Plan Dateien/Exports die ein anderer Plan erst erstellt?
+   → Wenn ja: Warnung "Wave-Reihenfolge kritisch — Plan X muss vor Plan Y laufen"
+
+2. **Parallelisierbarkeit:** Können Pläne im selben Wave wirklich parallel laufen?
+   → Wenn Pläne dieselben Dateien editieren: Warnung "Merge-Konflikt-Risiko"
+
+3. **Komplexitäts-Mismatch:** Ist ein Plan deutlich komplexer als andere im selben Wave?
+   → Wenn ja: "Plan X ist der Bottleneck — Model-Override auf Opus erwägen"
+```
+
+#### 2. Prompt-Enrichment für Executors
+
+GSD-Executors bekommen nur Dateipfade, keine Zusammenfassungen. Der Advisory-Modus kann helfen:
+
+```
+Vor einem gsd-executor Dispatch:
+
+1. Lies STATE.md und extrahiere bisherige Entscheidungen
+2. Erstelle eine "Decision-Summary" (max 5 Zeilen):
+   - Welche Architektur-Entscheidungen wurden getroffen?
+   - Welche Patterns werden im Projekt verwendet?
+   - Was wurde in vorherigen Phasen gebaut worauf aufgebaut wird?
+3. Empfehle diese Summary als zusätzlichen Kontext für den Executor
+```
+
+#### 3. Model-Override-Empfehlungen
+
+GSD nutzt statische Model-Profile. Der Advisory-Modus empfiehlt dynamische Overrides:
+
+| Situation | Standard-Profil | Advisory-Empfehlung |
+|-----------|----------------|---------------------|
+| Einfacher CRUD-Task | Sonnet | Sonnet — passt |
+| Multi-File Integration mit Architektur-Entscheidungen | Sonnet | **Opus** — Architektur braucht stärkeres Model |
+| Nyquist-Audit (8 Dimensionen) | Haiku | **Sonnet** — Haiku zu schwach für komplexe Audits |
+| Simple Verification nach trivialem Plan | Sonnet | **Haiku** — reicht, spart Budget |
+| Security-relevanter Code | Sonnet | **Opus** — Sicherheit rechtfertigt höheres Budget |
+
+#### 4. Failure-Diagnose
+
+Wenn ein `gsd-executor` fehlschlägt oder kein Completion-Signal kommt:
+
+```
+1. Prüfe git log — Hat der Executor Commits gemacht?
+   → Ja, aber unvollständig: "Executor crashed mid-task. Empfehlung: neuen Executor
+      mit --continue Flag und Kontext der bisherigen Commits"
+   → Nein: "Executor hat nie gestartet. Prüfe: Plan lesbar? Dependencies vorhanden?"
+
+2. Prüfe SUMMARY.md im Executor-Worktree
+   → Status BLOCKED: "Executor blocked wegen [Grund]. Empfehlung: [Lösung]"
+   → Status fehlt: "Signal-Timeout wahrscheinlich — kein realer Failure"
+
+3. Empfehle nächsten Schritt:
+   → gsd-debugger spawnen mit diagnostischem Prompt
+   → Executor mit angepasstem Prompt erneut starten
+   → User informieren wenn manueller Eingriff nötig
+```
+
+#### 5. Verification-Verbesserung
+
+Nach `gsd-verifier` die VERIFICATION.md analysieren:
+
+```
+Lies VERIFICATION.md und klassifiziere Gaps:
+
+- "Code-Gap" → Implementierung fehlt wirklich → Gap-Closure nötig
+- "Test-Gap" → Code existiert, aber Verification unvollständig → Re-run Verifier
+- "Scope-Gap" → Requirement war nie im Plan → Neuer Plan nötig, nicht Gap-Closure
+- "False Positive" → Verifier hat sich geirrt → Skip
+
+Empfehle die richtige Aktion pro Gap statt blind alle an Gap-Closure zu schicken.
+```
+
+### Advisory vs. Standalone — Zusammenfassung
+
+| Aspekt | Standalone | GSD-Advisory |
+|--------|-----------|--------------|
+| Wer orchestriert? | Dieser Skill | GSD-Commands |
+| Wer dispatcht Agents? | Dieser Skill | GSD |
+| Was macht dieser Skill? | Delegiert Arbeit | Berät und verbessert |
+| Wann aktiv? | Kein GSD aktiv | GSD aktiv |
+| Output | Agent-Ergebnisse | Empfehlungen + Warnungen |
+| Einfluss auf Agents | Direkt (spawnt sie) | Indirekt (verbessert Prompts/Model-Wahl) |
+
+### GSD-Agent-Patterns Reference
+
+Für detaillierte Patterns die GSD-Executors und Planners nutzen können, siehe `references/gsd-agent-patterns.md`.
