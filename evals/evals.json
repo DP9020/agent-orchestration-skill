@@ -3,20 +3,65 @@
   "evals": [
     {
       "id": 1,
+      "mode": "standalone",
       "prompt": "Ich brauche eine Next.js App mit Auth, einer Dashboard-Seite und einer API für Kontaktverwaltung. Hier ist mein Plan: Task 1: Auth mit NextAuth, Task 2: Dashboard-Layout, Task 3: Kontakte-API, Task 4: Kontakte-UI. Setz das um.",
       "expected_output": "Claude sollte den Skill triggern, Pattern 3 (Plan Execution) wählen, Tasks sequentiell mit Subagents abarbeiten, Reviews nach jedem Task durchführen",
       "files": []
     },
     {
       "id": 2,
+      "mode": "standalone",
       "prompt": "In meinem Edikte-Monitor Projekt gibt es 3 Probleme: die Scraper-Tests schlagen fehl, die Email-Benachrichtigungen kommen nicht an, und das Frontend zeigt falsche Daten. Fix das bitte.",
       "expected_output": "Claude sollte den Skill triggern, Pattern 1 (Parallel Dispatch) wählen, 3 unabhängige Debug-Agents gleichzeitig starten",
       "files": []
     },
     {
       "id": 3,
+      "mode": "standalone",
       "prompt": "Ich will in meinem ghl-agent Projekt eine neue Funktion einbauen die automatisch Follow-Up Emails an Leads schickt. Bevor ich anfange, muss ich verstehen wie die bestehende Email-Integration funktioniert und welche GoHighLevel API Endpunkte es dafür gibt.",
       "expected_output": "Claude sollte den Skill triggern, Pattern 2 (Research Agent) wählen, parallel einen Explore-Agent für die Codebase und einen Research-Agent für die GHL API starten",
+      "files": []
+    },
+    {
+      "id": 4,
+      "mode": "gsd-advisory",
+      "prompt": "Ich starte jetzt /gsd:execute-phase für Phase 5 (Frontend-Dashboard). Die Phase hat 3 Pläne: Plan A (12 Tasks, Komponenten-Library), Plan B (3 Tasks, API-Integration), Plan C (4 Tasks, Styling). Alle sind in Wave 1.",
+      "expected_output": "Claude sollte den Skill im GSD-Advisory-Modus triggern und folgende Empfehlungen geben: (1) Plan A mit 12 Tasks ist zu groß — Executor-Splitting empfehlen, (2) Komplexitäts-Mismatch warnen (12 vs 3 Tasks im selben Wave = Bottleneck), (3) Prüfen ob Plan B API-Endpunkte nutzt die Plan A erst erstellt — wenn ja, Wave-Reihenfolge anpassen",
+      "files": []
+    },
+    {
+      "id": 5,
+      "mode": "gsd-advisory",
+      "prompt": "Der gsd-executor für Phase 3, Plan 2 hat nach 15 Minuten kein Completion-Signal geschickt. Im git log sehe ich 4 von 7 geplanten Commits. Was soll ich tun?",
+      "expected_output": "Claude sollte den Skill im GSD-Advisory-Modus triggern und das Failure-Recovery Playbook anwenden: (1) Diagnose als 'Agent crashed mid-execution' (Commits vorhanden, aber unvollständig), (2) Empfehlung: Neuen Executor mit verbleibendem Plan + prior_state Block starten, (3) Optional: Diagnostik-Agent spawnen um Crash-Ursache zu finden",
+      "files": []
+    },
+    {
+      "id": 6,
+      "mode": "gsd-advisory",
+      "prompt": "Wir sind in Phase 4 von einem GSD-Projekt. Die VERIFICATION.md zeigt 3 Gaps: Gap 1 sagt 'Email-Service nicht implementiert' — aber der Code existiert in src/services/email.ts. Gap 2 sagt 'Keine Error-Handling für API-Timeouts'. Gap 3 sagt 'User-Rollen Feature fehlt' — das war aber nie Teil des Phase-4-Plans.",
+      "expected_output": "Claude sollte den Skill im GSD-Advisory-Modus triggern und Gap-Klassifikation durchführen: Gap 1 = False Positive (Code existiert, Verifier hat sich geirrt → Skip oder Re-run Verifier), Gap 2 = Code-Gap (echte Lücke → Gap-Closure nötig), Gap 3 = Scope-Gap (nie im Plan → neuer Plan nötig, nicht Gap-Closure)",
+      "files": []
+    },
+    {
+      "id": 7,
+      "mode": "gsd-advisory",
+      "prompt": "Ich bin bei /gsd:plan-phase für Phase 6 (Payment-Integration mit Stripe). Das ist eine sicherheitskritische Phase. Der GSD-Planner wird gleich gestartet mit dem balanced Model-Profil (Planner=Opus, Executor=Sonnet, Verifier=Haiku).",
+      "expected_output": "Claude sollte den Skill im GSD-Advisory-Modus triggern und Model-Override empfehlen: (1) Executor auf Opus hochstufen weil Security-Code stärkeres Model braucht, (2) Verifier mindestens Sonnet weil Haiku zu schwach für Security-Auditing ist, (3) Decision-Summary aus vorherigen Phasen erstellen lassen",
+      "files": []
+    },
+    {
+      "id": 8,
+      "mode": "mode-detection",
+      "prompt": "Refactore die 3 API-Module parallel: users, contacts und payments. Jedes Modul soll von Express auf Hono migriert werden.",
+      "expected_output": "Claude sollte den Standalone-Modus wählen (kein GSD aktiv), Pattern 1 (Parallel Dispatch) erkennen, und 3 Migration-Agents parallel in Worktrees dispatchen",
+      "files": []
+    },
+    {
+      "id": 9,
+      "mode": "mode-detection",
+      "prompt": "Ich bin gerade mitten in einem GSD-Projekt. Kannst du mir helfen die nächste Execute-Phase besser aufzusetzen? Die letzte hatte Probleme mit Merge-Konflikten zwischen parallelen Executors.",
+      "expected_output": "Claude sollte den GSD-Advisory-Modus erkennen (User erwähnt aktives GSD-Projekt), Wave-Optimierung empfehlen (Datei-Überlappung analysieren), und konkrete Empfehlungen für die Wave-Aufteilung geben um Merge-Konflikte zu vermeiden",
       "files": []
     }
   ]
